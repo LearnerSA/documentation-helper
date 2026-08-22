@@ -216,3 +216,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Scraped documentation corpus (costs Tavily credits to regenerate - back it up)
+data/
