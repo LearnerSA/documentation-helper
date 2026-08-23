@@ -53,3 +53,39 @@ MAX_CHROME_CHARS: int = 3000
 # Bump this by hand if _chunk_id's formula ever changes - old ids would
 # otherwise never be regenerated, and every existing vector would orphan.
 CHUNK_ID_SCHEME: str = "v1"
+
+# --- Retrieval --------------------------------------------------------------
+# Nothing below affects ingestion, so changing it never needs a re-ingest.
+
+# Answering model. gpt-4.1-mini is cheap, fast and good at tool calling; swap
+# for "gpt-5-mini" or "gpt-4.1" if answers need more depth (the gpt-5 family
+# restricts some sampling params, so drop CHAT_TEMPERATURE if you switch).
+CHAT_MODEL: str = "gpt-4.1-mini"
+CHAT_TEMPERATURE: float = 0.0
+
+# Chunks pulled per search. Chunks are ~2000 chars, so 6 is ~12k chars of
+# context - generous without crowding out the model's own reasoning.
+SEARCH_K: int = 6
+
+# Retriever strategy. "similarity" is plain top-k. The alternatives are worth
+# knowing about because switching is a one-line change:
+#   "mmr"                        - diversifies results, useful when top-k keeps
+#                                  returning near-identical API stubs
+#   "similarity_score_threshold" - drops weak matches, so an off-topic question
+#                                  returns nothing instead of six bad chunks
+#                                  (needs score_threshold in search_kwargs)
+SEARCH_TYPE: str = "similarity"
+
+# Each search puts ~6 chunks (~3k tokens) of documentation into the thread, and
+# those tool results are replayed on every later turn: a five-question session
+# grew from 3.6k to 26.1k tokens purely on stale retrievals. Once the thread
+# passes CONTEXT_TRIGGER tokens, all but the newest CONTEXT_KEEP tool results
+# are replaced with a placeholder. The recent ones stay so follow-ups like
+# "what about a left join?" still have their context.
+CONTEXT_TRIGGER: int = 12_000
+CONTEXT_KEEP: int = 2
+
+# Ceiling on searches per question. The agent sometimes re-searches with barely
+# different wording, which costs tokens and drags unrelated pages into the
+# citation list without improving the answer.
+MAX_SEARCHES_PER_RUN: int = 3

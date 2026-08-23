@@ -141,7 +141,10 @@ def _title_of(url: str, markdown: str) -> str:
     """First markdown H1 if the page has one, otherwise the URL slug."""
     match = re.search(r"^#\s+(.+)$", markdown, flags=re.MULTILINE)
     if match:
-        return match.group(1).strip()
+        # Sphinx puts a permalink inside API-reference headings, so the raw H1
+        # reads: polars.DataFrame.join[#](#polars-dataframe-join "Link to ...").
+        title = re.sub(r"\[#?\]\([^)]*\)", "", match.group(1))
+        return title.strip().rstrip("#").strip()
     slug = urlparse(url).path.rstrip("/").rsplit("/", 1)[-1]
     return slug.replace("-", " ").replace("_", " ").title() or "Polars docs"
 
@@ -374,6 +377,9 @@ async def upsert_chunks(
 
     ensure_index(index_name, EMBEDDING_DIMENSION)
 
+    # Record the size of the whole corpus, not whatever --resume left to do.
+    total_chunks = len(chunks)
+
     fingerprint = ingest_fingerprint()
     previous = _read_last_fingerprint()
 
@@ -406,7 +412,7 @@ async def upsert_chunks(
             if not chunks:
                 log_success("Nothing left to ingest - the index is already complete")
                 if not partial:
-                    _save_fingerprint(fingerprint, len(chunks))
+                    _save_fingerprint(fingerprint, total_chunks)
                 return
 
     embeddings = OpenAIEmbeddings(
@@ -477,7 +483,7 @@ async def upsert_chunks(
     # Only record the settings once the whole corpus actually landed, so a
     # half-finished run cannot convince the next one that nothing changed.
     if not partial:
-        _save_fingerprint(fingerprint, len(chunks))
+        _save_fingerprint(fingerprint, total_chunks)
 
     log_success(f"{len(chunks)} chunks are live in '{index_name}'")
 
